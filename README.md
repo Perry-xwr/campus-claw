@@ -69,9 +69,11 @@ Compose 的 app、worker、MCP 共用 `ghcr.io/perry-xwr/campus-claw` 镜像。�
 七项门禁覆盖安全、异步、注入、审计、观测、外部告警通知隔离回归与容器配置，任一项判红即以非零退出码结束，同一份清单同时用于本地自检与 CI：
 
 ```bash
-pwsh -File scripts/check-all.ps1   # Windows 入口
-make check                         # 需 GNU make，等价
+python scripts/check_all.py        # 统一正式入口；建议在隔离/干净副本运行
+make check                         # 已安装 GNU make 时的薄封装
 ```
+
+`check_all.py` 在审计数据库不存在时会初始化 `data/app.db`；请勿对含正式演示数据的工作副本直接运行。仓库仍保留 Windows 包装脚本 `scripts/check-all.ps1`，但其对审计跳过退出码 75 的处理与统一入口不同，因此不将它列为完全等价命令。
 
 | # | 门禁 | 检查内容 |
 | --- | --- | --- |
