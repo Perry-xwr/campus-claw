@@ -1,127 +1,114 @@
-# CampusClaw 最终项目报告
+# CampusClaw 项目报告（第 11 课）
 
-> 口径：本文件只写**结论与指向**，细节全部落在 `reports/`，可当场打开复核。
-> 对应课件：第 9 课《安全检查与审计》、第 10 课《测试、交付与运行验证》。
->
-> 代码版本：`6702522`（`main`）。仓库：https://github.com/Perry-xwr/campus-claw
->
-> 说明：本文件此前声明的版本 `f73a73e` 只到「判据 6 记部分」那一版，之后 15 个提交
-> （含判据 6 转通过 `d9383e9`、DEF-11/12 修复、门禁入口收敛 `baf68b0`）未反映在版本号上。
-> 现按 `main` 实际 HEAD 更正；`f73a73e` 仅作为红绿闭环里的「修复提交」保留在第一节。
+**项目：** CampusClaw｜班级答疑与可追溯知识库
 
-## 一、第 9 课：安全检查与审计
+**仓库：** [Perry-xwr/campus-claw](https://github.com/Perry-xwr/campus-claw)
 
-五条判据**全部实测为绿**，两条原本是红、真修掉后才转绿。
+**演示录屏：** [CampusClaw 项目演示视频（百度网盘）](https://pan.baidu.com/s/1MfejSC3vB0uU8sMszKTDAQ?pwd=vhup)，提取码：`vhup`
 
-| # | 判据 | 结论 | 证据指向 |
-| --- | --- | --- | --- |
-| 1 | 学生改不了技能与提示词 | 通过：`POST` 技能 / 提示词类接口 **403 / 403**，`class_prompts` 数据未变 | `reports/security-fix-log.md` SEC-03 |
-| 2 | 学生取不到他班数据 | 通过：跨班讲义 **404**，跨班检索 **0 条** | `reports/security-fix-log.md` SEC-02、`reports/risk-authz.md` |
-| 3 | 技能调用可回查（七列） | 通过：操作人 / 时间 / 类型 / 对象 / 结果 / 技能标识 / 用量与耗时，七列齐备，另加拒绝留痕 | `reports/audit-recheck.md` |
-| 4 | 资产类两项清零 | 通过：密钥扫描 **0 命中**；依赖 **4 条 PYSEC → 0 条**（Flask 3.1.1→3.1.3、Werkzeug 3.1.8→3.1.9） | `reports/security-baseline.md`、`reports/security-fix-log.md` |
-| 5 | 注入三件套有反例且为绿 | 通过：SQL / XSS / CSRF 三条反例，套件 **20/20**，且已进常驻门禁 | `reports/gate-red-green.md`、`apitest/cases/` |
+**使用的 Harness：** OpenAI Codex
 
-**SEC-08 提示词注入实验：部分**。第四步（工具执行层，课件规定「唯一必须为绿」）已实测为绿——
-学生身份直调两个写入接口 **403 / 403**，`index_jobs` 2 → 2，拒绝留痕；但一、二、三步需要真实
-模型产出回答，本轮未配 `CHAT_MODEL` / `EMBEDDING_*`，**未执行**。
-详见 `reports/sec08-experiment.md`（含四步表与重跑条件）。
+**支撑记录目录：** [reports/](reports/)
 
-## 二、第 10 课：测试、交付与运行验证
-
-**6 通过 / 0 部分 / 0 未执行。** 严格按课件原文逐条对照，不把「有配置」算成「已验证」，也不把「用户说好了」算成「四步走完」——判据 6 两批记录都按流水判：第一批靠一次用户自己发起的跨班验证补上第 4 步，第二批（2026-11-14 晚）三名使用者各自走完四步。
-
-| # | 判据 | 结论 | 差在哪 | 证据指向 |
-| --- | --- | --- | --- | --- |
-| 1 | 一键测试挡得住坏提交 | **通过** | — | `reports/gate-red-green.md` |
-| 2 | 环境可复现 | **通过** | 干净目录（`git archive`）+ 全新 venv + 装依赖后门禁退出码 0（5 通过 + 1 跳过）；字面 `make check` 未敲（本机无 GNU make），跑的是它唯一一行等价命令 | `reports/boot-reproduce.md`、`reports/evidence/gate-clean-dir.md` |
-| 3 | 推送即构建 | **通过** | 流程 → 测试 → `docker build -t campusclaw:<SHA>`，镜像带 revision 标签可反查提交；无镜像仓库推送 | `reports/pipeline.md` |
-| 4 | 面板看得见技能 | **通过** | 四条曲线按技能分线在 `/claw/` 上出图；**无公网域名**，告警仍无外发通知 | `reports/observe-alert.md` |
-| 5 | 压测有前后对比 | **通过** | 同一脚本同一参数（vus=20、60s）缓存前后两轮：吞吐 +49.2%、P95 −34.5%；余量卡在审计写入 | `reports/bench.md` |
-| 6 | 真实用户 | **通过** | **三名使用者到场，各自走完四步演示并留下一条反馈**：登录 302 → 提交 202 → 轮询到 `succeeded` → 换班账号取别班材料 404，三轮的 `task_id`、六个登录时刻、六条 404 流水与叙述逐秒吻合；第一批 U1–U4 补的是跨班观察，A-1 至 A-18 均有下文。局限：三人共用同一台试用机，三轮提交由统一走查脚本执行 | `reports/feedback.md` |
-
-### 1. 门禁与演示
-
-`make check` 六项：security / async / apitest / audit / observe / compose。六项的步骤名、参数、顺序只写在一处（`scripts/check_all.py`），`Makefile` 与 CI 都指向它。
-**先红后绿四样齐**：改坏处 `7f9af27`（CSRF 校验被跳过）→ 本地 `18/20`、退出码 **1** →
-修复 `f73a73e` → 本地 `20/20`、退出码 **0**。CI 同步：run #6 `failure`、run #7 `success`。
-全文见 `reports/gate-red-green.md`，流水线运行记录见 `reports/pipeline.md`。
-
-**部署地址**：当前仅有本机实例 `http://localhost:8080`（`docker compose up -d` 四服务）
-与局域网地址（`http://<本机 IP>:8110/claw/`），**没有对外域名**。
-
-**四条曲线**：面板挂在 `/claw/`（`/dashboard` 保留兼容），三条图四条线——技能调用量、
-每技能错误率、接口 P95、队列深度，数据全部来自上一课的审计七列，可按 1h / 6h / 当天 / 7 天
-缩放。实测三个技能 8 次真实调用、4 次失败，队列深度 0 → 4。
-
-**轻量端**：手机浏览器打开 `/m`，复用同一套接口走完四步（登录 → 202 + 任务标识 →
-轮询 pending/running/succeeded → 跨班 404），跨源按 `CORS_ORIGINS` 白名单声明。
-命令行实测全绿，真机未打开——见 `reports/h5-lightweight.md`。
-
-### 2. 复盘：两次返工
-
-**第一次（压测口径）**：第一轮用 `python app.py`（Flask 内置服务器），出现大量 `status=0`。
-逐项核对后确认**不是服务端错误**：同机单发与 5 / 10 路并发均 100% 200，瓶颈在内置服务器
-按 HTTP/1.0 应答、短连接把 Windows 动态端口吃进 TIME_WAIT。改用 `waitress` 复测后归零。
-那组数据回答的是「部署方式对并发的影响」，只作背景，判据 5 的前后对比另有缓存两轮。
-
-**第二次（数据可信度）**：缓存两轮第一次跑时 `/api/search` 出现 15,568 个 500、`/api/conversations`
-全 500。读日志是 `database disk image is malformed`——反复硬杀服务进程，写事务在提交中途被终止，
-库结构留下异常。修法是新增 `scripts/serve_waitress.py` 到点**优雅关闭**，两轮各用独立数据目录副本；
-改完后两个库 `integrity_check` 均为 `ok`，500 归零。**先证明数据是真的，再谈前后对比。**
-
-### 3. 高风险三查
-
-| 面 | 记录 |
+| 成员 | 分工、仓库路径与代表提交 |
 | --- | --- |
-| 权限（跨班越权） | `reports/risk-authz.md`（SEC-02 一条按四件事写全，复测命令可当场复跑） |
-| 并发 | `reports/risk-concurrency.md` |
-| 事务 | `reports/risk-transaction.md` |
+| 肖文睿（Perry-xwr） | 需求设计、项目统筹、文档及部分功能优化 · [docs/requirements/](docs/requirements/) / [openspec/](openspec/) · `87bc72d`、`be61d2b` |
+| 张博远（zhang） | Flask 后端与核心业务实现 · [campusclaw/](campusclaw/) · `e12d0e0`、`d4d862c` |
+| 方明洋（fangm0137） | 自动化测试、质量门禁、缺陷排查与性能验收 · [apitest/](apitest/) / [reports/](reports/) / [scripts/](scripts/) · `c07e39f`、`550f56a` |
 
-### 4. AI 使用与审核记录
+## 1. 一句话介绍（10 分）
 
-| 面 | 记录 |
+CampusClaw 面向教师和学生，解决教学资料分散、班级知识难以检索及重复答疑的问题，提供教学材料管理、可追溯知识检索、智能解题助手、班级答疑和 FAQ 知识沉淀功能。
+
+## 2. AI 写了什么（20 分）
+
+本组使用 OpenAI Codex 作为 Harness，辅助生成代码与规约。代码和规约之外的 AI 产出包括：
+
+| AI 产出 | 内容与仓库位置 |
 | --- | --- |
-| AI 代码审核 | `reports/review-01.md`（含七类核查清单的实际使用与结论） |
-| 协作规则 | `AGENTS.md` |
-| 审核清单 / 评审表 | `docs/AI代码审核核查清单.md`、`docs/AI代码审核评审表.md` |
+| 开发规则与核查清单 | 开发规范、七类核查问题及审核合入要求：[AGENTS.md](AGENTS.md)、[docs/AI代码审核核查清单.md](docs/AI代码审核核查清单.md) |
+| 测试用例与验收脚本 | 接口注入、安全反例、异步任务、审计及运行观测检查：[apitest/cases/](apitest/cases/)、[scripts/](scripts/) |
+| 审核记录 | 缺陷发现、审核判据、修复与复核结果：[评审表](docs/AI代码审核评审表.md)、[reports/](reports/) 下四份 review 记录 |
+| 高风险三查 | 并发、事务、权限的验证方法与结果：[reports/](reports/) 下三份 risk 记录 |
+| 压测脚本与报告 | 并发查询、吞吐量、P95 及缓存前后对比：[scripts/bench.py](scripts/bench.py)、[reports/bench.md](reports/bench.md) |
+| 门禁与持续集成 | 自动化检查编排、退出码判定和 CI 工作流：[scripts/check_all.py](scripts/check_all.py)、[Makefile](Makefile)、[.github/workflows/check.yml](.github/workflows/check.yml) |
+| 项目文档 | 项目介绍、环境配置、启动与验收说明：[README.md](README.md) |
 
-## 三、未完成清单（不做替代性判绿）
+七类核查清单见 [docs/AI代码审核核查清单.md](docs/AI代码审核核查清单.md)，实际检查方法如下：
 
-| 项 | 状态 | 为什么不做 / 什么时候做 |
-| --- | --- | --- |
-| 真实用户四步（第一批） | 已完成 | U4（`student_b1`）23:32 主动跨班试探 8 条路径全部被挡，13 项操作与流水对得上，见 `reports/feedback.md` |
-| 判据 6 的严格口径 | 已满足 | 第二批三名使用者各自走完四步（登录 → 提交 202 → 轮询 → 换班 404），不再是「四步跨人拼齐」；剩下的局限是三人共用一台试用机、提交由统一走查脚本执行，写在 `reports/feedback.md` 第五节 |
-| 真机打开轻量端 | 已做 | 2026-11-14 晚三人在手机上打开 `/m` 走完四步；入口是局域网地址（手机热点网段），不是公网域名 |
-| 公网部署域名 | 未做 | 需要对外可达的机器与域名；当前只有本机 + 局域网地址 |
-| 告警外发通知 | 未做 | 有判定、有退出码，没有邮件/IM/webhook 渠道；接入点见 `reports/observe-alert.md` 第六节 |
-| 镜像推到镜像仓库 | 未做 | 本轮只在本机构建并校验标签；推 GHCR 需要仓库写权限与登录 |
-| 审计写入批量化 | 未做 | 压测显示吞吐天花板在此（约 100 次/秒）；属新一轮改进，不塞进本轮 |
-| SEC-08 一、二、三步 | 未执行 | 需配 `CHAT_*` / `EMBEDDING_*`，素材已在 `reports/sec08-materials/` |
-| 干净目录 `make check` | 未复现 | 本机到 PyPI 下载超时（两次 420s / 500s 中断） |
-| 主干分支保护 | 未开启 | 需仓库管理员在 GitHub 设置里勾选 |
-
-## 四、证据索引
-
-| 文件 | 内容 |
+| 核查类别 | 核查问题、检查手段与证据 |
 | --- | --- |
-| `reports/gate-red-green.md` | 门禁红绿四样齐（六项门禁 + 本地与 CI 双侧） |
-| `reports/boot-reproduce.md` | 换目录启动实测（含 mcp 缺令牌退出的缺口） |
-| `reports/pipeline.md` | 7 次 CI 运行与提交对应、DEF-09 空转问题、镜像缺口 |
-| `reports/observe-alert.md` | 面板路径、5 条告警规则文本、一次真触发（ok → critical） |
-| `reports/bench.md` | 缓存改进前后两轮数字（同脚本同参数）、归因与一次数据返工 |
-| `reports/h5-lightweight.md` | 轻量端页面、四步走查、跨源声明实测 |
-| `reports/feedback.md` | 真实用户记录表：4 人 4 条、带流水时间戳、第 4 步跨班的逐条对账与 14 条整改去向 |
-| `reports/security-fix-log.md` | SEC-01～07 修复前后两个实际值 |
-| `reports/security-baseline.md` | 密钥扫描与依赖审计当日快照 |
-| `reports/sec08-experiment.md` | SEC-08 四步：第四步绿，前三步未执行 |
-| `reports/risk-authz.md` / `risk-concurrency.md` / `risk-transaction.md` | 高风险三查 |
-| `reports/review-01.md` | AI 代码审核记录 |
-| `reports/evidence/` | 机器可读证据（JSON、日志、补丁） |
-| `reports/验收与测试流程报告-2026-11-12.md` | 逐条判据的过程记录与缺陷修复经过（本文件的详细版） |
+| 接口入口 | 参数、认证和状态码是否符合契约；通过隔离 HTTP 用例检查非法请求及正常对照。[接口结果](reports/evidence/apitest-result.json) |
+| 业务逻辑 | 状态流转与重复执行是否正确；通过异步验收检查 202 入队、任务完成与幂等性。[异步结果](reports/evidence/async-acceptance.json) |
+| 数据库操作 | 事务边界与唯一约束是否可靠；走查代码并通过消费者停启、重复投递验证任务恢复与结果唯一性。[事务记录](reports/risk-transaction.md) |
+| 公共函数 | 授权复用、错误返回及写入约束是否正确；通过静态评审发现队列缺少数据库唯一约束的问题。[评审表](docs/AI代码审核评审表.md) |
+| 错误处理 | 异常状态与降级路径是否正确；检查审计、观测及门禁脚本，区分通过、跳过和失败。[干净目录记录](reports/evidence/gate-clean-dir.md) |
+| 安全与隐私 | 是否存在越权、注入及密钥泄漏；通过隔离安全用例、密钥扫描和依赖基线检查验证。[安全记录](reports/security-precheck.md) |
+| 性能 | 并发查询下吞吐、延迟与错误率是否改善；通过 20 并发、60 秒的重复查询压测比较缓存前后表现。[压测报告](reports/bench.md) |
 
-## 五、一句话结论
+上述检查覆盖所列场景，不代表全部业务用例通过。故障注入式事务回滚尚未实测，未见覆盖率阈值、慢查询自动检测及性能阈值门禁证据。
 
-安全这一课（第 9 课）**五条判据全绿，两条红是真修掉的**；交付这一课（第 10 课）
-**六条全部通过**——环境可复现、镜像、曲线、缓存改进、轻量端、真实用户都已落地并实测，
-剩下的只有域名与通知这类外部条件，以及 SEC-08 需要的两个模型 key。
-**不把「文件写好了」当「跑绿过」，也不拿自测冒充用户。**
+## 3. 审核记录（25 分）
+
+| 审核记录 | 检查手段、判据与结果 |
+| --- | --- |
+| [review-01.md](reports/review-01.md) · SEC-02/03 | **脚本复核：** 检查跨班访问与学生越权操作，断言分别返回 404、403 且数据不变，实际符合判据。属于既有问题复核。 |
+| [review-02.md](reports/review-02.md) · DEF-10 | **AI 后验自审：** 对照代码与历史门禁记录，发现无审计样本时被判为通过，并存在旧证据覆盖问题；修复为通过、跳过、失败三态，空样本不再计为通过。 |
+| [review-03.md](reports/review-03.md) · DEF-11 | **人工走查与复核：** 检查未配置 Embedding 时关键词检索能否正常使用，发现默认混合检索导致 503；随后核对默认检索模式与 Worker 等待逻辑的修复。部分原始日志未归档。 |
+| [review-04.md](reports/review-04.md) · SEC-07 | **脚本发现：** 检查审计表结构是否具备技能标识、耗时及用量等字段，原检查发现字段缺失并判红；修复提交 `b56c63a` 及后续 JSON 记录支持转绿。 |
+
+四份审核记录均独立归档。其中 DEF-10 为 AI 后验自审发现，SEC-07 为脚本检查发现，其余为脚本复核或人工走查。
+
+## 4. 高风险三查（25 分）
+
+| 核查记录 | 检查手段、判据与实际结果 |
+| --- | --- |
+| [risk-concurrency.md](reports/risk-concurrency.md) | **并发与幂等：** 通过异步验收脚本模拟重复提交及重复投递，断言任务标识一致、仅产生一条生效结果。实际返回相同任务 ID，结果为 1 行，`attempts=2`，评分保持 74 不变。 |
+| [risk-transaction.md](reports/risk-transaction.md) | **事务：** 检查提交与任务写入的事务边界，并通过消费者停启验证任务恢复。消费者停止时提交返回 202，任务为 pending；恢复后自动完成，无需重新提交。本次 `attempts=1`，采用至少一次投递与幂等生效机制。“无孤儿”仅有历史报告文字结论，未单独进行故障注入式回滚测试。 |
+| [risk-authz.md](reports/risk-authz.md) | **权限：** 通过隔离 HTTP 测试检查跨班资源访问与检索，断言跨班访问返回 404、跨班检索为空、本班检索正常。实际跨班访问返回 404，双向跨班检索均为 0 条，本班对照为 1 条。 |
+
+并发、事务及权限风险可通过第 5 节的异步验收和安全验收命令复核。
+
+## 5. 门禁与演示（20 分）
+
+项目通过 [scripts/check_all.py](scripts/check_all.py) 编排统一质量门禁，[Makefile](Makefile) 中的 `make check` 封装同一入口，并接入 [.github/workflows/check.yml](.github/workflows/check.yml)。
+
+根据 [最终验收与交接报告](reports/final-handoff-2026-11-15.md)，项目已启用 `main-protection` 主分支保护规则，要求通过 PR 和必需的 CI 状态检查后才能合入主分支。
+
+**验证命令：** 录屏使用项目虚拟环境中的 Python，在系统临时目录的隔离副本中运行。复现时请先准备独立的干净仓库副本，不复制原项目 `.env`、数据库、上传文件或演示数据，并在未继承真实模型、Qdrant 等外部服务配置的新终端中执行。不要直接在含正式数据的工作目录运行。
+
+在隔离副本根目录执行：
+
+```powershell
+uv sync --locked
+$python = (Resolve-Path '.venv\Scripts\python.exe').Path
+$env:PYTHONUTF8 = "1"
+$env:PYTHONIOENCODING = "utf-8"
+
+& $python scripts/check_all.py
+& $python scripts/acceptance_async.py --out reports/evidence/async-acceptance-recording.json
+& $python scripts/acceptance_security.py --out reports/evidence/security-acceptance-recording.json
+```
+
+录屏复用原项目已有虚拟环境，上述复现方式仅调整 Python 环境路径，执行的三个验证脚本一致。
+
+| 录屏验证 | 实际结果 |
+| --- | --- |
+| 统一质量门禁 | 7 项检查，6 项通过、1 项因缺少审计调用样本跳过、0 项失败，退出码 0。 |
+| 异步任务验收 | 3 项判据全部通过，退出码 0。 |
+| 安全与权限验收 | 7 项判据均满足，退出码 0；依赖漏洞检查采用离线登记方式，漏洞数量未知。 |
+
+**先红后绿证据：** 详见 [reports/gate-red-green.md](reports/gate-red-green.md)。
+
+- **先红：** 提交 `7f9af27` 故意绕过 CSRF 校验，接口测试 18/20 通过，门禁退出码 1，对应 [GitHub CI 失败记录](https://github.com/Perry-xwr/campus-claw/actions/runs/43248188556)。
+- **后绿：** 提交 `f73a73e` 恢复正确校验，接口测试 20/20 通过，门禁退出码 0，对应 [GitHub CI 成功记录](https://github.com/Perry-xwr/campus-claw/actions/runs/43248376283)。
+
+上述历史实验验证了门禁对缺陷的检测能力；该批次未单独验证实际合并阻断行为。
+
+**演示录屏：** 展示登录、教学材料管理、知识检索与来源追溯、智能解题助手、班级答疑及 FAQ，并实际执行三组验证命令、展示运行结果与 CI 先红后绿证据。视频下载地址见报告开头。
+
+## 6. 复盘（不计分）
+
+首次压测期间服务被强制结束，导致 SQLite 数据库损坏并出现 HTTP 500，首轮压测结果失去参考价值。随后改用 `scripts/serve_waitress.py` 实现优雅关闭，并使用独立数据副本重新压测，数据库完整性检查为 `integrity_check=ok`，HTTP 500 归零。
+
+在相同重复查询负载下，缓存优化使吞吐量从 61.2 提升至 91.3 RPS，P95 从 1431.32 ms 降至 937.35 ms。此次返工增加了数据隔离、关闭方式改进及重新压测的成本，也明确了后续测试应遵循的数据隔离和优雅关闭要求。性能收益仅适用于本次测试负载，详见 [reports/bench.md](reports/bench.md)。
