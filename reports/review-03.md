@@ -3,8 +3,8 @@
 **审核对象**：知识检索页默认模式、索引 Worker 的无 Embedding 启动分支
 **历史发现背景**：准备真实用户试用时的场景走查；修复提交日期为 2026-11-13 22:15（提交元数据）
 **本记录整理日期**：2026-11-19
-**代码修复提交**：`5b321bb04b73058dccb22c12980e9cc32761295f`
-**证据来源**：`reports/验收与测试流程报告-2026-11-12.md` 的 DEF-11 小节、`git show 5b321bb`、现存 `campusclaw/views/page_views.py`、`campusclaw/templates/knowledge.html`、`campusclaw/index_worker.py`、`scripts/check_ui_index.py`。
+**代码修复提交**：`5b321bb04b73058dccb22c12980e9cc32761295f`（入口：页面首项与 Worker 等待条件）、`be61d2bc20692b7447d2a34838c2b861b4f4d73a`（执行路径：无向量直通关键词索引）
+**证据来源**：`reports/验收与测试流程报告-2026-11-12.md` 的 DEF-11 小节、`git show 5b321bb`、`git show be61d2b`、现存 `campusclaw/views/page_views.py`、`campusclaw/templates/knowledge.html`、`campusclaw/index_worker.py`、`scripts/check_ui_index.py`。
 
 > 原始发现是试用准备阶段的人工场景走查，不是脚本自动发现。本记录是 AI 对历史材料和修复提交的后验审核，没有在本日重新启动 Worker 或重跑当时的在线试用；不把当前相关脚本冒称为原始缺陷的完整复现。
 
@@ -44,6 +44,16 @@
 | 常驻 Worker 日志 | 持续等待 Qdrant | `Embedding not configured; claiming tasks without waiting for Qdrant`，之后认领任务 |
 | 全门禁 | 修复前未给该行结果 | 六项通过，退出码 0 |
 
+### 二次修复：`be61d2b` 把降级做成正常路径（2026-11-15）
+
+上表的「修复后」是 `5b321bb` 当时的行为，只解决了「不等待」这一半。`process_one()` 仍先按有向量处理：创建 pending generation、调用 embedding，失败后才由 `backfill_keyword_ready` 回退重建 FTS。也就是说无向量环境下每次索引都要先撞一次失败。
+
+提交 `be61d2b` 在 `process_one()` 开头加了 `if not config.embedding_ready:` 分支，直接把切片写入 `knowledge_chunks_fts` 并把 `material_index` / `index_jobs` 标 ready，不创建 pending generation、不调用 embedding、不碰 Qdrant。源码注释写明理由：关键词索引本身是完整模式，不应先造一个必然失败的中间态。
+
+因此：**「约 2 秒 / 6 秒」只适用于 `5b321bb` 到 `be61d2b` 之间**。当前走直通路径，`pending` 只覆盖切片写入的一瞬，不再包含「等待 embedding 超时」的时间。当前实现位置：`campusclaw/index_worker.py` 的 `process_one()`。
+
+这条二次修复没有单独的门禁输出归档；`scripts/test_retrieval_chunk_rebuild.py`（同属 `be61d2b`）覆盖了切分策略与重建路径，但它不冒充无向量直通分支的实测。
+
 ## 可复核入口、提交与证据边界
 
 ```powershell
@@ -56,10 +66,21 @@ python scripts/test_retrieval_chunk_rebuild.py
 # 查看 DEF-11 的原始实现改动
 git show --stat --oneline 5b321bb
 git show 5b321bb -- campusclaw/views/page_views.py campusclaw/templates/knowledge.html campusclaw/index_worker.py
+
+# 查看二次修复：无向量时的关键词直通分支
+git show be61d2b -- campusclaw/index_worker.py
 ```
 
 注意：`scripts/check_ui_index.py` 内部用的是 `index_worker --once`，它可以覆盖关键词回退与材料状态页面，但**不能单独复现修复前常驻 Worker 的无限等待**。当前报告未附 DEF-11 当时的逐条命令、独立 Worker 原始 stdout 文件或 HTTP 响应归档；上述“约 2 秒/6 秒”、HTTP 200 与命中数来自验收报告文字记录，属于可引用的历史结果，原始机器输出待补档。`scripts/test_retrieval_chunk_rebuild.py` 是仓库现有的隔离回归入口，不将其测试结果冒充为 2026-11-13 的历史结果。
 
 ## 审核结论与待补项
 
-历史验收报告与修复提交 `5b321bb` 相互印证，支持默认关键词入口和常驻 Worker 无向量降级路径已修复；当前代码分支与修复目标一致。本记录基于报告、提交和代码核查整理，没有在本日重跑实验、启动服务或调用模型 API。原始完整 Worker 日志及部分 HTTP 响应未单独归档，运行结果应理解为历史报告摘要，不是原始机器输出。
+历史验收报告与两次修复提交 `5b321bb`、`be61d2b` 相互印证：前者解开入口（页面默认与 Worker 等待），后者把无向量时的关键词索引改成直通路径而非失败后回退，两处合起来才支撑「默认关键词入口和 Worker 无向量路径可用」这一结论；当前代码分支与修复目标一致。本记录基于报告、提交和代码核查整理，没有在本日重跑实验、启动服务或调用模型 API。原始完整 Worker 日志及部分 HTTP 响应未单独归档，运行结果应理解为历史报告摘要，不是原始机器输出。
+
+## 后续状态（2026-11-30）
+
+本节只补充外部条件的变化，避免读者把本记录里的「未配置 Embedding」误当成当前状态；正文判断仍按 2026-11-13 至 11-15 的原始事实保留，不做回溯改写。
+
+- 环境已配置课程网关的 `course-embedding`（2048 维）与 `course-chat`，`RetrievalConfig.embedding_ready` 与 `chat_ready` 均为 `True`。
+- 默认检索因此走 hybrid 真实向量链路；本文描述的「无 Embedding 时降到关键词」只在配置缺失时启用，已不是常态。
+- 真实链路实测（2048 维集合、三模式分数对照、跨班 payload 过滤）见 `reports/sec08-materials/real-embedding-experiment-2026-11-30.md`。
