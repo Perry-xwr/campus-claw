@@ -1,10 +1,10 @@
 # 审计日志回查（SEC-07）
 
-- 生成时间：2026-11-13 23:47:11
+- 生成时间：2026-11-30 11:57:54
 - 数据库：`data/app.db`
 - 时间窗：不限（全部历史，原文只列最近 5 条）
 - 技能调用记录：8 条，七列齐备 8 条
-- 最近一条调用：`2026-11-12T16:09:02.936108+00:00`（距今 23 小时）
+- 最近一条调用：`2026-11-12T16:09:02.936108+00:00`（距今 17 天）
 - 拒绝尝试记录：50 条
 - 关联键断言：通过（有用户名的记录均带 actor_id）
 - 表结构断言：通过（七列齐备）
@@ -103,69 +103,24 @@
 ```json
 [
   {
-    "id": 117,
-    "ts": "2026-11-13T15:33:11.707684+00:00",
-    "request_id": "req-5f3f17f7cc55",
-    "actor": "student_b1",
-    "actor_id": 3,
-    "class_id": 2,
-    "action": "api.request",
-    "object_id": "POST /api/conversations/9/messages",
-    "method": "POST",
-    "path": "/api/conversations/9/messages",
-    "status": 200,
-    "code": "OK",
-    "duration_ms": 17
-  },
-  {
-    "id": 116,
-    "ts": "2026-11-13T15:33:11.202858+00:00",
-    "request_id": "req-2440ac289066",
-    "actor": "student_b1",
-    "actor_id": 3,
-    "class_id": 2,
-    "action": "api.request",
-    "object_id": "POST /api/conversations",
-    "method": "POST",
-    "path": "/api/conversations",
-    "status": 201,
-    "code": "OK",
-    "duration_ms": 12
-  },
-  {
-    "id": 115,
-    "ts": "2026-11-13T15:33:00.148230+00:00",
-    "request_id": "req-7ab82f5af43a",
-    "actor": "student_a1",
-    "actor_id": 2,
-    "class_id": 1,
-    "action": "api.reject",
-    "object_id": "GET /api/materials/8/file",
-    "method": "GET",
-    "path": "/api/materials/8/file",
-    "status": 404,
-    "code": "MATERIAL_NOT_FOUND",
-    "duration_ms": 2
-  },
-  {
-    "id": 114,
-    "ts": "2026-11-13T15:32:59.730245+00:00",
-    "request_id": "req-516543eddc3d",
-    "actor": "student_a1",
-    "actor_id": 2,
+    "id": 135,
+    "ts": "2026-11-14T11:29:36.229029+00:00",
+    "request_id": "req-88e6497ed308",
+    "actor": "teacher_a",
+    "actor_id": 1,
     "class_id": 1,
     "action": "api.request",
-    "object_id": "POST /api/search",
+    "object_id": "POST /api/ask",
     "method": "POST",
-    "path": "/api/search",
-    "status": 200,
-    "code": "OK",
-    "duration_ms": 3
+    "path": "/api/ask",
+    "status": 503,
+    "code": "RETRIEVAL_UNAVAILABLE",
+    "duration_ms": 18
   },
   {
-    "id": 113,
-    "ts": "2026-11-13T15:32:59.630499+00:00",
-    "request_id": "req-2d22e1c2c224",
+    "id": 134,
+    "ts": "2026-11-14T10:57:12.019089+00:00",
+    "request_id": "req-e794e28320ee",
     "actor": "student_a1",
     "actor_id": 2,
     "class_id": 1,
@@ -175,52 +130,97 @@
     "path": "/api/materials/8",
     "status": 404,
     "code": "MATERIAL_NOT_FOUND",
-    "duration_ms": 3
+    "duration_ms": 12
   },
   {
-    "id": 112,
-    "ts": "2026-11-13T15:32:50.592804+00:00",
-    "request_id": "req-718ea58bebc7",
-    "actor": "student_b1",
-    "actor_id": 3,
-    "class_id": 2,
-    "action": "api.reject",
-    "object_id": "POST /api/qa/questions/1/replies",
-    "method": "POST",
-    "path": "/api/qa/questions/1/replies",
-    "status": 404,
-    "code": "NOT_FOUND",
-    "duration_ms": 1
-  },
-  {
-    "id": 111,
-    "ts": "2026-11-13T15:32:49.958814+00:00",
-    "request_id": "req-f3433aa7fd39",
-    "actor": "student_b1",
-    "actor_id": 3,
+    "id": 133,
+    "ts": "2026-11-14T10:56:32.217988+00:00",
+    "request_id": "req-813103f91493",
+    "actor": "teacher_b",
+    "actor_id": 4,
     "class_id": 2,
     "action": "api.request",
-    "object_id": "POST /api/search",
+    "object_id": "POST /api/submissions",
     "method": "POST",
-    "path": "/api/search",
-    "status": 200,
+    "path": "/api/submissions",
+    "status": 202,
     "code": "OK",
-    "duration_ms": 2
+    "duration_ms": 37
   },
   {
-    "id": 110,
-    "ts": "2026-11-13T15:32:39.226795+00:00",
-    "request_id": "req-620d2443f0b0",
+    "id": 132,
+    "ts": "2026-11-14T10:55:17.257265+00:00",
+    "request_id": "req-5076af44d366",
+    "actor": "teacher_b",
+    "actor_id": 4,
+    "class_id": 2,
+    "action": "api.reject",
+    "object_id": "GET /api/materials/7",
+    "method": "GET",
+    "path": "/api/materials/7",
+    "status": 404,
+    "code": "MATERIAL_NOT_FOUND",
+    "duration_ms": 7
+  },
+  {
+    "id": 131,
+    "ts": "2026-11-14T10:54:38.475415+00:00",
+    "request_id": "req-10371785ec84",
+    "actor": "teacher_a",
+    "actor_id": 1,
+    "class_id": 1,
+    "action": "api.request",
+    "object_id": "POST /api/submissions",
+    "method": "POST",
+    "path": "/api/submissions",
+    "status": 202,
+    "code": "OK",
+    "duration_ms": 37
+  },
+  {
+    "id": 130,
+    "ts": "2026-11-14T10:53:24.192533+00:00",
+    "request_id": "req-423451e16c12",
     "actor": "student_b1",
     "actor_id": 3,
     "class_id": 2,
     "action": "api.reject",
-    "object_id": "GET /api/qa/questions/2",
+    "object_id": "GET /api/materials/7",
     "method": "GET",
-    "path": "/api/qa/questions/2",
+    "path": "/api/materials/7",
     "status": 404,
-    "code": "NOT_FOUND",
-    "duration_ms": 2
+    "code": "MATERIAL_NOT_FOUND",
+    "duration_ms": 8
+  },
+  {
+    "id": 129,
+    "ts": "2026-11-14T10:52:48.327954+00:00",
+    "request_id": "req-bce7cf861c2c",
+    "actor": "student_a1",
+    "actor_id": 2,
+    "class_id": 1,
+    "action": "api.request",
+    "object_id": "POST /api/submissions",
+    "method": "POST",
+    "path": "/api/submissions",
+    "status": 202,
+    "code": "OK",
+    "duration_ms": 37
+  },
+  {
+    "id": 128,
+    "ts": "2026-11-14T10:51:42.976690+00:00",
+    "request_id": "req-fb8d03eb5a7c",
+    "actor": "student_a1",
+    "actor_id": 2,
+    "class_id": 1,
+    "action": "api.request",
+    "object_id": "POST /api/submissions",
+    "method": "POST",
+    "path": "/api/submissions",
+    "status": 202,
+    "code": "OK",
+    "duration_ms": 39
   }
 ]
 ```
