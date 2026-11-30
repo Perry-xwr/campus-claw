@@ -127,7 +127,7 @@ curl -s http://127.0.0.1:8080/api/tasks/<task_id> -H "Authorization: Bearer $TOK
    `passed = contracts_ok and value < exec_ms / 2`，即「提交 P95 < 一次执行耗时的一半」。
    本机今天余量 7.2 倍，很宽；但 CI runner 是共享虚拟机，
    2026-11-14 的 `d7b7962` 就曾在第 7 步（本脚本）判红，**同一 SHA 重跑即全绿、代码零改动**。
-   这条判据目前是 flaky 的，改法与取舍见 `reports/review-03.md`。
+   这条判据目前是 flaky 的，改法与取舍见 `reports/review-05.md`。
 2. **执行耗时是模拟值**。`250 ms` 由 `CAMPUSCLAW_TASK_DELAY_MS` 注入，不是真实模型延迟；
    本判据要证的是「接口不等执行」，与执行本身快慢无关，故用可控值更稳。
 3. **不是容器环境下的复现**。容器里手工 stop/start 消费者的等价步骤见第二节，
